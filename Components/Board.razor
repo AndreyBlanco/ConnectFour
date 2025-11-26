@@ -1,0 +1,143 @@
+@inject GameState State
+@using System.Drawing
+
+
+<HeadContent>
+    <style>
+        :root {
+            --board-bg: @ColorTranslator.ToHtml(BoardColor);
+            --player1: @ColorTranslator.ToHtml(Player1Color);
+            --player2: @ColorTranslator.ToHtml(Player2Color);
+        }
+    </style>
+</HeadContent>
+
+<div class="mainBoard">
+    <div class="inBoard">
+    <h3>Board</h3>
+        <nav>
+            @for (byte i = 0; i < 7; i++)
+            {
+                var col = i;
+                <span title="Click to play a piece" @onclick="() => PlayPiece(col)">🔽</span>
+            }
+        </nav>
+        <div>
+            <div class="board">
+                @for (var i = 0; i < 42; i++)
+                {
+                    <span class="container">
+                        <span></span>
+                    </span>
+                }
+            </div>
+            @for (var i = 0; i < 42; i++)
+            {
+                <span class="@pieces[i]"></span>
+            }
+        </div>
+    </div>
+    <div class="turns">
+        <h3 class=@ColorTurn>@CurrentTurn</h3>
+        <div class="moves">
+            <div class="playerMoves">
+                <h3><span class="dot1">𒊹</span>Player 1</h3>
+                @for (var i = 0; i < player1moves.Count; i++)
+                {
+                    <li>@player1moves[i]</li>
+                }
+            </div>
+            <div class="playerMoves">
+                <h3><span class="dot2">𒊹</span>Player 2</h3>
+                @for (var i = 0; i < player2moves.Count; i++)
+                {
+                    <li>@player2moves[i]</li>
+                }
+            </div>
+        </div>
+        <article class=@colorWin>
+            @winnerMessage <button style="@ResetStyle" @onclick="ResetGame">Reset the game</button>
+            <br />
+            <span class="alert-danger">@errorMessage</span>
+        </article>
+    </div>
+</div>
+
+@code {
+    private string[] pieces = new string[42];
+    private List<string> player1moves = new List<string>();
+    private List<string> player2moves = new List<string>();
+
+    private string winnerMessage = string.Empty;
+    private string errorMessage = string.Empty;
+
+    private string CurrentTurn => $"Player {State.PlayerTurn}'s Turn";
+    private string ColorTurn = "dot1";
+    private string colorWin = string.Empty;
+
+    private string ResetStyle => (winnerMessage == string.Empty) ? $"display: none;" : "";
+
+    private void PlayPiece(byte col)
+    {
+        errorMessage = string.Empty;
+        try
+        {
+            var player = State.PlayerTurn;
+            var turn = State.CurrentTurn;
+            var landingRow = State.PlayPiece(col);
+            pieces[turn] = $"player{player} col{col} drop{landingRow}";
+            if (player == 1)
+            {
+                player1moves.Add($"Column {col + 1} Row {landingRow}");
+                ColorTurn = "dot2";
+            } else if (player == 2)
+            {
+                player2moves.Add($"Column {col + 1} Row {landingRow}");
+                ColorTurn = "dot1";
+            }
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
+        }
+
+        winnerMessage = State.CheckForWin() switch
+        {
+            GameState.WinState.Player1_Wins => "Player 1 Wins!",
+            GameState.WinState.Player2_Wins => "Player 2 Wins!",
+            GameState.WinState.Tie => "It's a tie!",
+            _ => ""
+        };
+
+        colorWin = State.CheckForWin() switch
+        {
+            GameState.WinState.Player1_Wins => "dot1",
+            GameState.WinState.Player2_Wins => "dot2",
+            _ => ""
+        };
+    }
+
+    [Parameter]
+    public Color BoardColor { get; set; } = ColorTranslator.FromHtml("yellow");
+
+    [Parameter]
+    public Color Player1Color { get; set; } = ColorTranslator.FromHtml("red");
+
+    [Parameter]
+    public Color Player2Color { get; set; } = ColorTranslator.FromHtml("blue");
+
+    protected override void OnInitialized()
+    {
+        State.ResetBoard();
+    }
+
+    void ResetGame()
+    {
+        State.ResetBoard();
+        winnerMessage = string.Empty;
+        errorMessage = string.Empty;
+        pieces = new string[42];
+        player1moves = new List<string>();
+        player2moves = new List<string>();
+    }
+}
